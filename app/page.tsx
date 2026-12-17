@@ -1,7 +1,7 @@
-
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
+import Link from "next/link";
 
 const products = [
   { id: 1, name: "Premium Headphones", category: "Electronics", price: 4999, oldPrice: 6500, icon: "🎧", color: "purple", rating: 4.8 },
@@ -19,8 +19,17 @@ const categories = ["All", "Electronics", "Fashion", "Beauty", "Accessories"];
 export default function Home() {
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
-  const [cart, setCart] = useState<number[]>([]);
+  const [cart] = useState<number[]>([]);
   const [message, setMessage] = useState("");
+  const [purchased, setPurchased] = useState<number[]>([]);
+
+  useEffect(() => {
+    fetch("/api/cart?userId=guest")
+      .then((r) => r.json())
+      .then((data: { cart: { productId: number; quantity: number }[] }) => {
+        setPurchased((data.cart ?? []).map((i) => i.productId));
+      });
+  }, []);
 
   const filteredProducts = useMemo(() => {
     return products.filter((product) => {
@@ -29,13 +38,21 @@ export default function Home() {
       const matchesSearch = product.name
         .toLowerCase()
         .includes(search.toLowerCase());
-
       return matchesCategory && matchesSearch;
     });
   }, [category, search]);
 
-  function addToCart(id: number) {
-    setCart((current) => [...current, id]);
+  async function addToCart(id: number) {
+    if (purchased.includes(id)) {
+      setMessage("This product is already sold!");
+      setTimeout(() => setMessage(""), 2200);
+      return;
+    }
+    await fetch("/api/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: "guest", productId: id }),
+    });
     setMessage("Product added to your cart!");
     setTimeout(() => setMessage(""), 2200);
   }
@@ -60,10 +77,11 @@ export default function Home() {
 
         <div className="header-actions">
           <a href="#products" className="search-icon" aria-label="Search products">⌕</a>
-          <a href="#products" className="cart-button">
+          <Link href="/cart" className="cart-button">
             🛒 <span>Cart ({cart.length})</span>
-          </a>
-          <a href="/sign" className="cart-button">Sign In</a>        </div>
+          </Link>
+          <a href="/sign" className="cart-button">Sign In</a>
+        </div>
       </header>
 
       <section className="hero" id="home">
@@ -154,32 +172,40 @@ export default function Home() {
         {message && <div className="success-message">✓ {message}</div>}
 
         <div className="product-grid">
-          {filteredProducts.map((product) => (
-            <article className="product-card" key={product.id}>
-              <div className={`product-image ${product.color}`}>
-                <span className="product-label">POPULAR</span>
-                <span className="product-emoji">{product.icon}</span>
-                <button
-                  className="heart-button"
-                  aria-label="Favorite product"
-                  onClick={() => setMessage("You can add favorites in a future update!")}
-                >♡</button>
-              </div>
-
-              <div className="product-info">
-                <span className="product-category">{product.category}</span>
-                <h3>{product.name}</h3>
-                <div className="rating">★ {product.rating} <span>(Customer rating)</span></div>
-                <div className="price-row">
-                  <strong>Rs. {product.price.toLocaleString("en-PK")}</strong>
-                  <del>Rs. {product.oldPrice.toLocaleString("en-PK")}</del>
+          {filteredProducts.map((product) => {
+            const sold = purchased.includes(product.id);
+            return (
+              <article className={`product-card ${sold ? "sold" : ""}`} key={product.id}>
+                <div className={`product-image ${product.color}`}>
+                  <span className="product-label">POPULAR</span>
+                  <span className="product-emoji">{product.icon}</span>
+                  {sold && <span className="sold-badge">SOLD</span>}
+                  <button
+                    className="heart-button"
+                    aria-label="Favorite product"
+                    onClick={() => setMessage("You can add favorites in a future update!")}
+                  >♡</button>
                 </div>
-                <button className="add-button" onClick={() => addToCart(product.id)}>
-                  + Add to Cart
-                </button>
-              </div>
-            </article>
-          ))}
+
+                <div className="product-info">
+                  <span className="product-category">{product.category}</span>
+                  <h3>{product.name}</h3>
+                  <div className="rating">★ {product.rating} <span>(Customer rating)</span></div>
+                  <div className="price-row">
+                    <strong>Rs. {product.price.toLocaleString("en-PK")}</strong>
+                    <del>Rs. {product.oldPrice.toLocaleString("en-PK")}</del>
+                  </div>
+                  <button
+                    className="add-button"
+                    disabled={sold}
+                    onClick={() => addToCart(product.id)}
+                  >
+                    {sold ? "Sold" : "+ Add to Cart"}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
 
         {filteredProducts.length === 0 && (
