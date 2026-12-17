@@ -7,8 +7,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { userId = "guest", productId } = await req.json();
+  const { userId = "guest", productId, quantity = 1 } = await req.json();
   if (!productId) return NextResponse.json({ error: "Missing productId" }, { status: 400 });
-  const cart = addToCart(userId, productId);
+  const cart = addToCart(userId, productId, quantity);
   return NextResponse.json({ cart });
 }

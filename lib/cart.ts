@@ -7,11 +7,11 @@ export function getCart(userId: string) {
   return carts[userId] ?? [];
 }
 
-export function addToCart(userId: string, productId: number) {
+export function addToCart(userId: string, productId: number, quantity = 1) {
   const cart = (carts[userId] ??= []);
   const existing = cart.find((i) => i.productId === productId);
-  if (existing) existing.quantity += 1;
-  else cart.push({ productId, quantity: 1 });
+  if (existing) existing.quantity += quantity;
+  else cart.push({ productId, quantity });
   return cart;
 }
 

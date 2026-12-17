@@ -19,17 +19,25 @@ const categories = ["All", "Electronics", "Fashion", "Beauty", "Accessories"];
 export default function Home() {
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
-  const [cart] = useState<number[]>([]);
+  const [cartCount, setCartCount] = useState(0);
   const [message, setMessage] = useState("");
   const [purchased, setPurchased] = useState<number[]>([]);
+  const [quantities, setQuantities] = useState<Record<number, number>>({});
 
   useEffect(() => {
     fetch("/api/cart?userId=guest")
       .then((r) => r.json())
       .then((data: { cart: { productId: number; quantity: number }[] }) => {
         setPurchased((data.cart ?? []).map((i) => i.productId));
+        setCartCount((data.cart ?? []).reduce((sum, i) => sum + i.quantity, 0));
       });
   }, []);
+
+  const qtyFor = (id: number) => quantities[id] ?? 1;
+
+  const setQty = (id: number, q: number) => {
+    setQuantities((prev) => ({ ...prev, [id]: Math.max(1, Math.min(10, q)) }));
+  };
 
   const filteredProducts = useMemo(() => {
     return products.filter((product) => {
@@ -48,12 +56,15 @@ export default function Home() {
       setTimeout(() => setMessage(""), 2200);
       return;
     }
-    await fetch("/api/cart", {
+    const q = qtyFor(id);
+    const res = await fetch("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: "guest", productId: id }),
+      body: JSON.stringify({ userId: "guest", productId: id, quantity: q }),
     });
-    setMessage("Product added to your cart!");
+    const data = await res.json();
+    setCartCount((data.cart ?? []).reduce((sum: number, i: { quantity: number }) => sum + i.quantity, 0));
+    setMessage(`${q} × added to your cart!`);
     setTimeout(() => setMessage(""), 2200);
   }
 
@@ -78,7 +89,7 @@ export default function Home() {
         <div className="header-actions">
           <a href="#products" className="search-icon" aria-label="Search products">⌕</a>
           <Link href="/cart" className="cart-button">
-            🛒 <span>Cart ({cart.length})</span>
+            🛒 <span>Cart ({cartCount})</span>
           </Link>
           <a href="/sign" className="cart-button">Sign In</a>
         </div>
@@ -194,6 +205,11 @@ export default function Home() {
                   <div className="price-row">
                     <strong>Rs. {product.price.toLocaleString("en-PK")}</strong>
                     <del>Rs. {product.oldPrice.toLocaleString("en-PK")}</del>
+                  </div>
+                  <div className="qty-select">
+                    <button onClick={() => setQty(product.id, qtyFor(product.id) - 1)} disabled={qtyFor(product.id) <= 1}>−</button>
+                    <span className="qty-val">{qtyFor(product.id)}</span>
+                    <button onClick={() => setQty(product.id, qtyFor(product.id) + 1)} disabled={qtyFor(product.id) >= 10}>+</button>
                   </div>
                   <button
                     className="add-button"
